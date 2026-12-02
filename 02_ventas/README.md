@@ -157,7 +157,29 @@ máquina); el acceso saliente a Microsoft Graph
 desde ahí. La programación periódica (equivalente al Agent Job/Scheduler
 original) se hace con Windows Task Scheduler ejecutando `python main.py`.
 
+## Corte histórico de señalizaciones
+
+`TBL_FUNNEL_SENHALIZACIONES` ya no se recarga completa. Se usa `[MARCA TEMPORAL]`
+y una fecha de corte (por defecto `2026-08-01`):
+
+- **Hasta el 31-jul-2026**: histórico, se conserva sin tocar.
+- **Desde la fecha de corte**: dinámico; en cada corrida se hace
+  `DELETE ... WHERE [MARCA TEMPORAL] >= corte OR [MARCA TEMPORAL] IS NULL` (en vez de
+  `TRUNCATE`) y se insertan solo las filas del CSV con esa condición. Las filas sin
+  `MARCA TEMPORAL` se tratan como dinámicas.
+- Los dos `UPDATE` de DNI (cero perdido y tabla DNI) solo afectan las filas dinámicas.
+- Configuración: `--fecha-corte-senalizaciones YYYY-MM-DD` o `SENALIZACIONES_FECHA_CORTE`
+  en `.env`. Es independiente de `--fecha`/`VAR_FECHA` (corte del funnel de ventas).
+- Requisito: la tabla destino debe contener ya el histórico hasta el 31-jul-2026; si está
+  vacía, el histórico no se regenera solo.
+
+Lo mismo aplica en la plataforma nueva: `main_ventas.py` (`--fecha-senalizaciones`) y
+`hechos.sp_cargar_tb_fact_senalizaciones_bpo_gold(p_fecha)` (migración 097).
+
 ## Proceso original (Control Flow)
+
+> Descripción del .dtsx original; el `TRUNCATE SEÑALIZACIONES` de abajo fue reemplazado
+> por el `DELETE` desde la fecha de corte descrito arriba.
 
 ```
 CROSS 0101 SSIS_CL_Senalizaciones

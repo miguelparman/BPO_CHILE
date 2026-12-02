@@ -12,6 +12,14 @@ SQL_TRUNCATE_SENHALIZACIONES_DNI = "TRUNCATE TABLE [CL_USUARIOS].[dbo].[TBL_FUNN
 
 SQL_TRUNCATE_SENHALIZACIONES = "TRUNCATE TABLE [CL_USUARIOS].[dbo].[TBL_FUNNEL_SENHALIZACIONES]"
 
+# Señalizaciones: lo anterior a la fecha de corte (por [MARCA TEMPORAL]) es
+# historico y NO se toca; desde la fecha de corte (y las filas sin MARCA
+# TEMPORAL) se recarga en cada corrida.
+SQL_DELETE_SENHALIZACIONES_DESDE_FECHA = (
+    "DELETE FROM [CL_USUARIOS].[dbo].[TBL_FUNNEL_SENHALIZACIONES]\n"
+    "WHERE [MARCA TEMPORAL] >= ? OR [MARCA TEMPORAL] IS NULL"
+)
+
 SQL_EXEC_SP_FUNNEL_SENHALIZACIONES = "EXEC [CL_USUARIOS].[dbo].[SP_FUNNEL_SENHALIZACIONES]"
 
 # Execute SQL Task 'UPDATE' (interno, dentro de 'Contenedor de secuencias'):
@@ -37,6 +45,8 @@ INNER JOIN
 	nuevo_dni x1
 ON
 	x1.[DNI ORIGEN] = x0.[TU DNI]
+WHERE
+	x0.[MARCA TEMPORAL] >= ? OR x0.[MARCA TEMPORAL] IS NULL
 """
 
 # Execute SQL Task 'UPDATE' (outer, nivel 'Contenedor de secuencias 1'):
@@ -44,7 +54,7 @@ ON
 # una instruccion T-SQL valida para el proveedor OLEDB del Execute SQL Task,
 # asi que aqui se ejecuta como 1 UPDATE parametrizado por cada par de
 # mappings.CORRECCIONES_DNI_CEROS (misma logica exacta, ver transformer.py).
-SQL_CORREGIR_DNI_CERO_PERDIDO = "UPDATE [CL_USUARIOS].[dbo].[TBL_FUNNEL_SENHALIZACIONES] SET [TU DNI] = ? WHERE [TU DNI] = ?"
+SQL_CORREGIR_DNI_CERO_PERDIDO = "UPDATE [CL_USUARIOS].[dbo].[TBL_FUNNEL_SENHALIZACIONES] SET [TU DNI] = ? WHERE [TU DNI] = ? AND ([MARCA TEMPORAL] >= ? OR [MARCA TEMPORAL] IS NULL)"
 
 # ---------------------------------------------------------------------------
 # CROSS 0102 SSIS_CL_Ventas.dtsx

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import date
 
 import pandas as pd
 
@@ -17,6 +18,12 @@ logger = logging.getLogger("ventas")
 def truncar_senhalizaciones(db: DatabaseGateway) -> None:
     """Execute SQL Task 'TRUNCATE SEÑALIZACIONES'."""
     db.execute_script(sql.SQL_TRUNCATE_SENHALIZACIONES)
+
+
+def borrar_senhalizaciones_desde_fecha(db: DatabaseGateway, fecha_corte: date) -> None:
+    """Reemplaza el TRUNCATE: conserva lo anterior a 'fecha_corte' (por
+    [MARCA TEMPORAL]) y borra lo posterior (y las filas sin fecha) para recargarlo."""
+    db.execute_script(sql.SQL_DELETE_SENHALIZACIONES_DESDE_FECHA, params=(fecha_corte,))
 
 
 def cargar_senhalizaciones(db: DatabaseGateway, df: pd.DataFrame) -> int:

@@ -1,3 +1,5 @@
+from datetime import date
+
 import pandas as pd
 import pytest
 
@@ -154,11 +156,17 @@ def test_convertir_tipos_texto_no_estricto_trunca_en_vez_de_vaciar_tras_vaciar_v
 
 def test_corregir_dni_cero_perdido_ejecuta_un_update_por_par():
     db = FakeDatabaseGateway()
-    transformer.corregir_dni_cero_perdido(db)
+    transformer.corregir_dni_cero_perdido(db, date(2026, 8, 1))
     assert len(db.executed_scripts) == len(mappings.CORRECCIONES_DNI_CEROS)
     primer_sql, primeros_params = db.executed_scripts[0]
     assert "GO" not in primer_sql  # 'GO' no es SQL valido, se elimino al parametrizar
-    assert primeros_params == mappings.CORRECCIONES_DNI_CEROS[0]
+    assert primeros_params == (*mappings.CORRECCIONES_DNI_CEROS[0], date(2026, 8, 1))
+
+
+def test_filtrar_senhalizaciones_desde_fecha_deja_solo_corte_en_adelante_y_sin_fecha():
+    df = pd.DataFrame({"MARCA TEMPORAL": pd.to_datetime(["2026-07-31 23:59", "2026-08-01 00:00", "2026-09-10 08:00", None]), "TU DNI": list("abcd")})
+    resultado = transformer.filtrar_senhalizaciones_desde_fecha(df, date(2026, 8, 1))
+    assert resultado["TU DNI"].tolist() == ["b", "c", "d"]
 
 
 def test_renombrar_basev2_a_temp_descarta_tramo_ingreso_y_renombra():

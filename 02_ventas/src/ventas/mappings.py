@@ -73,6 +73,12 @@ COLUMNAS_SENHALIZACIONES_DNI = (
 # fechas) porque para esas el ancho no aplica -- su disposicion real es la
 # del Origen Flat File (IgnoreFailure: valor invalido -> NULL, sin abortar),
 # implementada en transformer.py via pd.to_numeric/pd.to_datetime(errors="coerce").
+# Señalizaciones: lo anterior a esta fecha (por [MARCA TEMPORAL], o sea hasta
+# el 31-jul-2026) es historico y se conserva; desde ella se recarga en cada
+# corrida. Sobrescribible con SENALIZACIONES_FECHA_CORTE (.env) o
+# --fecha-corte-senalizaciones.
+FECHA_CORTE_SENHALIZACIONES_DEFECTO = "2026-08-01"
+
 COLUMNAS_SENHALIZACIONES = (
     ColumnaSpec("MARCA TEMPORAL", estricto=False, tipo="fecha"),
     ColumnaSpec("TU DNI", 15, estricto=True),

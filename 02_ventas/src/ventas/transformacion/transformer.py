@@ -224,22 +224,34 @@ def vaciar_valores_que_excedan_ancho(df: pd.DataFrame, columnas: tuple[ColumnaSp
     return df
 
 
-def corregir_dni_cero_perdido(db: DatabaseGateway) -> None:
+def filtrar_senhalizaciones_desde_fecha(df: pd.DataFrame, fecha_corte: date) -> pd.DataFrame:
+    """Deja solo las filas dinamicas: [MARCA TEMPORAL] >= fecha_corte o sin
+    fecha. Lo anterior ya esta en la tabla destino y no se vuelve a insertar."""
+    marca = pd.to_datetime(df["MARCA TEMPORAL"], errors="coerce")
+    mantener = marca.isna() | (marca >= pd.Timestamp(fecha_corte))
+    logger.info(
+        "[senalizaciones] corte %s: %s fila(s) dinamicas, %s historicas omitidas.",
+        fecha_corte, int(mantener.sum()), int((~mantener).sum()),
+    )
+    return df[mantener].reset_index(drop=True)
+
+
+def corregir_dni_cero_perdido(db: DatabaseGateway, fecha_corte: date) -> None:
     """Execute SQL Task 'UPDATE' (outer, nivel 'Contenedor de secuencias 1'):
     corrige 'TU DNI' para los 19 pares literales de mappings.CORRECCIONES_DNI_CEROS
     (el .dtsx original los enviaba como 19 sentencias separadas por 'GO' --
     aqui se ejecutan como UPDATEs parametrizados independientes, ver
     sql.SQL_CORREGIR_DNI_CERO_PERDIDO y README, 'Notas de fidelidad')."""
     for dni_correcto, dni_incorrecto in mappings.CORRECCIONES_DNI_CEROS:
-        db.execute_script(sql.SQL_CORREGIR_DNI_CERO_PERDIDO, params=(dni_correcto, dni_incorrecto))
+        db.execute_script(sql.SQL_CORREGIR_DNI_CERO_PERDIDO, params=(dni_correcto, dni_incorrecto, fecha_corte))
     logger.info("[senalizaciones] %s correcciones de 'TU DNI' (cero perdido) aplicadas.", len(mappings.CORRECCIONES_DNI_CEROS))
 
 
-def corregir_dni_desde_tabla_dni(db: DatabaseGateway) -> None:
+def corregir_dni_desde_tabla_dni(db: DatabaseGateway, fecha_corte: date) -> None:
     """Execute SQL Task 'UPDATE' (interno, dentro de 'Contenedor de
     secuencias'): aplica a TBL_FUNNEL_SENHALIZACIONES.[TU DNI] la correccion
     cargada en TBL_FUNNEL_SENHALIZACIONES_DNI."""
-    db.execute_script(sql.SQL_CORREGIR_DNI_DESDE_TABLA_DNI)
+    db.execute_script(sql.SQL_CORREGIR_DNI_DESDE_TABLA_DNI, params=(fecha_corte,))
 
 
 def ejecutar_sp_funnel_senhalizaciones(db: DatabaseGateway) -> None:

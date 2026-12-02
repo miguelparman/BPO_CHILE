@@ -1,3 +1,5 @@
+from datetime import date
+
 import pandas as pd
 
 import carga.loader as loader
@@ -10,6 +12,13 @@ def test_truncar_senhalizaciones_ejecuta_el_truncate_correcto():
     db = FakeDatabaseGateway()
     loader.truncar_senhalizaciones(db)
     assert db.executed_scripts == [(sql.SQL_TRUNCATE_SENHALIZACIONES, ())]
+
+
+def test_borrar_senhalizaciones_desde_fecha_conserva_el_historico():
+    db = FakeDatabaseGateway()
+    loader.borrar_senhalizaciones_desde_fecha(db, date(2026, 8, 1))
+    assert db.executed_scripts == [(sql.SQL_DELETE_SENHALIZACIONES_DESDE_FECHA, (date(2026, 8, 1),))]
+    assert "TRUNCATE" not in sql.SQL_DELETE_SENHALIZACIONES_DESDE_FECHA
 
 
 def test_cargar_senhalizaciones_inserta_en_la_tabla_correcta():

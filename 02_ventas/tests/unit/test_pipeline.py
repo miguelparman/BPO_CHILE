@@ -92,7 +92,9 @@ def test_ejecutar_senalizaciones_trunca_antes_de_cargar_y_corre_en_orden():
     # Los TRUNCATE se ejecutan como script T-SQL literal (3 partes,
     # [CL_USUARIOS].[dbo].[tabla]), no via DatabaseGateway.truncate_table().
     scripts_sql = [s for s, _ in db.executed_scripts]
-    assert any(mappings.TABLA_SENHALIZACIONES in s and "TRUNCATE" in s for s in scripts_sql)
+    # La tabla principal ya NO se trunca: se borra solo desde la fecha de corte.
+    assert not any(s.startswith("TRUNCATE") and mappings.TABLA_SENHALIZACIONES + "]" in s and "_DNI" not in s for s in scripts_sql)
+    assert any(mappings.TABLA_SENHALIZACIONES in s and "DELETE" in s for s in scripts_sql)
     assert any(mappings.TABLA_SENHALIZACIONES_DNI in s and "TRUNCATE" in s for s in scripts_sql)
     assert mappings.TABLA_SENHALIZACIONES in db.inserted
     assert mappings.TABLA_SENHALIZACIONES_DNI in db.inserted
@@ -103,6 +105,19 @@ def test_ejecutar_senalizaciones_trunca_antes_de_cargar_y_corre_en_orden():
     # El SP y las correcciones de DNI corren despues de cargar la tabla principal.
     scripts_sql = [s for s, _ in db.executed_scripts]
     assert any("SP_FUNNEL_SENHALIZACIONES" in s for s in scripts_sql)
+
+
+def test_ejecutar_senalizaciones_no_inserta_filas_anteriores_al_corte():
+    filas = [
+        _fila_senhalizaciones(**{"Marca temporal": "2026-07-31", "Tu DNI": "hist"}),
+        _fila_senhalizaciones(**{"Marca temporal": "2026-08-01", "Tu DNI": "nueva"}),
+    ]
+    pipeline, db = _build_pipeline(senhalizaciones_rows=filas)
+
+    resultado = pipeline.ejecutar_senalizaciones(date(2026, 8, 1))
+
+    assert resultado.filas_por_paso["TBL_FUNNEL_SENHALIZACIONES"] == 1
+    assert db.inserted[mappings.TABLA_SENHALIZACIONES]["TU DNI"].tolist() == ["nueva"]
 
 
 def test_ejecutar_senalizaciones_deja_vacio_un_valor_muy_largo_sin_abortar():

@@ -72,6 +72,7 @@ class Settings:
     db: DbSettings
     sharepoint: SharePointSettings
     fecha: date | None  # User::Fecha (CROSS 0102 SSIS_CL_Ventas)
+    fecha_corte_senalizaciones: date | None = None  # historico < fecha, dinamico >= fecha (por MARCA TEMPORAL)
     batch_size: int = 5000
     log_file: Path = Path("ventas.log")
 
@@ -90,7 +91,7 @@ def _env_int(nombre: str, default: int) -> int:
     return int(valor)
 
 
-def cargar_configuracion(base_dir: Path, fecha: str | None = None) -> Settings:
+def cargar_configuracion(base_dir: Path, fecha: str | None = None, fecha_corte_senalizaciones: str | None = None) -> Settings:
     """Carga '.env' (si existe, junto a main.py) y arma la configuracion.
 
     'fecha' (formato YYYY-MM-DD) permite sobrescribir por linea de comandos
@@ -123,11 +124,13 @@ def cargar_configuracion(base_dir: Path, fecha: str | None = None) -> Settings:
     )
 
     valor_fecha = fecha if fecha is not None else os.getenv("VAR_FECHA")
+    valor_corte = fecha_corte_senalizaciones if fecha_corte_senalizaciones is not None else os.getenv("SENALIZACIONES_FECHA_CORTE")
 
     return Settings(
         db=db,
         sharepoint=sharepoint,
         fecha=date.fromisoformat(valor_fecha) if valor_fecha else None,
+        fecha_corte_senalizaciones=date.fromisoformat(valor_corte) if valor_corte else None,
         batch_size=_env_int("BATCH_SIZE", 5000),
         log_file=base_dir / "ventas.log",
     )

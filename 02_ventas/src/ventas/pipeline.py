@@ -73,12 +73,16 @@ class VentasPipeline:
     csv_reader: SharePointCsvReader
     excel_reader: SharePointExcelReader
 
-    def ejecutar_senalizaciones(self) -> ResultadoSubPipeline:
-        """CROSS 0101 SSIS_CL_Senalizaciones.dtsx."""
+    def ejecutar_senalizaciones(self, fecha_corte: date | None = None) -> ResultadoSubPipeline:
+        """CROSS 0101 SSIS_CL_Senalizaciones.dtsx. Lo anterior a 'fecha_corte'
+        (por MARCA TEMPORAL; defecto 2026-08-01) se conserva; desde ella se
+        recarga (DELETE >= fecha en vez de TRUNCATE)."""
         nombre = "senalizaciones"
         filas_por_paso: dict[str, int] = {}
+        if fecha_corte is None:
+            fecha_corte = date.fromisoformat(mappings.FECHA_CORTE_SENHALIZACIONES_DEFECTO)
 
-        self._step(nombre, "TRUNCATE SEÑALIZACIONES", loader.truncar_senhalizaciones, self.db)
+        self._step(nombre, "DELETE SEÑALIZACIONES >= fecha de corte", loader.borrar_senhalizaciones_desde_fecha, self.db, fecha_corte)
         df = self._step(nombre, "TBL_FUNNEL_SENHALIZACIONES / extraccion", extractor.extraer_senhalizaciones, self.csv_reader)
         self._step(nombre, "TBL_FUNNEL_SENHALIZACIONES / validacion (columnas)", validator.validar_columnas_senhalizaciones, df)
         df = self._step(
@@ -97,12 +101,16 @@ class VentasPipeline:
             nombre, "TBL_FUNNEL_SENHALIZACIONES / transformacion (tipos)",
             transformer.convertir_tipos, df, mappings.COLUMNAS_SENHALIZACIONES,
         )
+        df = self._step(
+            nombre, "TBL_FUNNEL_SENHALIZACIONES / transformacion (solo desde fecha de corte)",
+            transformer.filtrar_senhalizaciones_desde_fecha, df, fecha_corte,
+        )
         filas_por_paso["TBL_FUNNEL_SENHALIZACIONES"] = self._step(
             nombre, "TBL_FUNNEL_SENHALIZACIONES / carga", loader.cargar_senhalizaciones, self.db, df
         )
 
         self._step(nombre, "SP_FUNNEL_SENHALIZACIONES", transformer.ejecutar_sp_funnel_senhalizaciones, self.db)
-        self._step(nombre, "UPDATE (DNI cero perdido)", transformer.corregir_dni_cero_perdido, self.db)
+        self._step(nombre, "UPDATE (DNI cero perdido)", transformer.corregir_dni_cero_perdido, self.db, fecha_corte)
 
         self._step(nombre, "Contenedor de secuencias / TRUNCATE", loader.truncar_dni_senhalizaciones, self.db)
         df_dni = self._step(
@@ -118,7 +126,7 @@ class VentasPipeline:
             nombre, "Contenedor de secuencias / TBL_FUNNEL_SENHALIZACIONES_DNI / carga",
             loader.cargar_dni_senhalizaciones, self.db, df_dni,
         )
-        self._step(nombre, "Contenedor de secuencias / UPDATE", transformer.corregir_dni_desde_tabla_dni, self.db)
+        self._step(nombre, "Contenedor de secuencias / UPDATE", transformer.corregir_dni_desde_tabla_dni, self.db, fecha_corte)
 
         logger.info("[senalizaciones] Finalizado: %s", filas_por_paso, extra=CONSOLA)
         return ResultadoSubPipeline(nombre=nombre, filas_por_paso=filas_por_paso)
@@ -143,11 +151,11 @@ class VentasPipeline:
         logger.info("[ventas] Finalizado: %s", filas_por_paso, extra=CONSOLA)
         return ResultadoSubPipeline(nombre=nombre, filas_por_paso=filas_por_paso)
 
-    def ejecutar_todo(self, fecha: date) -> ResultadoPipeline:
+    def ejecutar_todo(self, fecha: date, fecha_corte_senalizaciones: date | None = None) -> ResultadoPipeline:
         """Corre los 2 sub-pipelines en el orden declarado (0101 -> 0102). Se
         detiene si alguno lanza PipelineError."""
         resultados = (
-            self.ejecutar_senalizaciones(),
+            self.ejecutar_senalizaciones(fecha_corte_senalizaciones),
             self.ejecutar_ventas(fecha),
         )
         return ResultadoPipeline(resultados=resultados)

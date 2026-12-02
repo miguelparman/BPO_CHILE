@@ -92,6 +92,13 @@ def _parse_args() -> argparse.Namespace:
         "Por defecto: VAR_FECHA de .env. No se usa para --paquete senalizaciones.",
     )
     parser.add_argument(
+        "--fecha-corte-senalizaciones",
+        type=str,
+        default=None,
+        help="Fecha de corte de señalizaciones (YYYY-MM-DD, por MARCA TEMPORAL): lo anterior se conserva, "
+        "desde esa fecha se recarga. Por defecto: SENALIZACIONES_FECHA_CORTE de .env o 2026-08-01.",
+    )
+    parser.add_argument(
         "--paquete",
         choices=PAQUETES_DISPONIBLES,
         default="todos",
@@ -102,7 +109,7 @@ def _parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = _parse_args()
-    settings = cargar_configuracion(BASE_DIR, fecha=args.fecha)
+    settings = cargar_configuracion(BASE_DIR, fecha=args.fecha, fecha_corte_senalizaciones=args.fecha_corte_senalizaciones)
     configurar_logging(settings.log_file)
 
     if settings.fecha is None and args.paquete != "senalizaciones":
@@ -151,11 +158,11 @@ def main() -> int:
         )
 
         if args.paquete == "senalizaciones":
-            pipeline.ejecutar_senalizaciones()
+            pipeline.ejecutar_senalizaciones(settings.fecha_corte_senalizaciones)
         elif args.paquete == "ventas":
             pipeline.ejecutar_ventas(settings.fecha)
         else:
-            pipeline.ejecutar_todo(settings.fecha)
+            pipeline.ejecutar_todo(settings.fecha, settings.fecha_corte_senalizaciones)
         avisos = resumen_avisos()
         if avisos:
             logger.info(avisos, extra=CONSOLA)
