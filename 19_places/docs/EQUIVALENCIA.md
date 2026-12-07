@@ -9,7 +9,7 @@
 | Variable `User::Fecha_Actual` (`yyyy-mm-dd` de `GETDATE()`) | `HistoricoLoader(hoy=date.today)` | Se enlaza como `DT_DATE` → `datetime.date` |
 | `Log Inicio` | `logs_proceso.LogsProceso.inicio` | T-SQL literal |
 | `TRUNCA TABLA` | `carga/loader.py` (`SQL_TRUNCATE`) | T-SQL literal |
-| `CARGA TABLA` — Origen de Excel (`Hoja1$`, HDR=YES, 7 × `DT_WSTR(255)`) | `extraccion/extractor.py` | Celdas no texto → NULL (como ACE sin IMEX) |
+| `CARGA TABLA` — Origen de Excel (`Hoja1$`, HDR=YES, 7 × `DT_WSTR(255)`) | `extraccion/extractor.py` | Celdas no texto → NULL (como ACE sin IMEX), **salvo `id` entero → texto** (desviación aprobada 2026-12-07: 6 places con ID numérico se perdían; `TBL_PLACES` pasa de 203 a 209) |
 | `CARGA TABLA` — Conversión de datos (6 × `DT_STR(n)` cp1252, `FailComponent`) | `validacion/validator.py` + `transformacion/transformer.py` | id 8, Etiqueta 30, plataforma 30, RUT 50, Asesor 100, DNI 15. `Correo Electronico` no se convierte ni se carga |
 | `CARGA TABLA` — Destino OLE DB `[dbo].[TBL_PLACES]` (fast load) | `carga/loader.py` (`executemany` + `fast_executemany`) | `Fecha Ingeso Empresa` / `Fecha Baja Empresa` sin mapear → NULL hasta `LIMPIA TABLA` |
 | `LIMPIA TABLA` | `carga/loader.py` (`SQL_LIMPIA`) | T-SQL literal |
@@ -49,3 +49,9 @@ Excel Source: todas las columnas `DT_WSTR(255)`. Conversión: `DT_STR` code page
 - `tests/`: 54 pruebas (unitarias y equivalencia estructural con el .dtsx) en verde.
 - `python -m tools.equivalencia simular` vs foto SSIS: `TBL_PLACES` 203 filas idénticas en ID, Etiqueta, Plataforma, Rut y Asesor.
 - Carga real y foto posterior: `TBL_PLACES` (203 filas, 8 columnas) y `TBL_HISTORICO_PLACES` (286 282 filas, 9 columnas) idénticas fila a fila a las de SSIS (`evidencias/reporte_ssis_vs_python.md`).
+
+## Desviación: `Fecha Baja Empresa` (aprobada 2026-12-07)
+
+`LIMPIA TABLA` solo trae la `[Fecha de Baja]` de `TBL_PERSONAL_CONSOLIDADO`. Queda **NULL** si el personal no tiene baja, si el place no cruza con personal, o si
+`Fecha Ingreso a la Empresa` es posterior a `Fecha de Baja` (reingreso). El `.dtsx` original rellenaba con la fecha de hoy (`GETDATE()`) en esos casos.
+Se recalculó todo `TBL_HISTORICO_PLACES` con la misma regla (cruce por DNI como número, último período). Constantes: `BAJA_NUEVA` / `BAJA_DTSX` en `mappings.py`.

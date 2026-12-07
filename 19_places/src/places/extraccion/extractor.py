@@ -7,7 +7,9 @@ Reproduce como el driver ACE entrega los datos al Data Flow:
   - Las 7 columnas son DT_WSTR(255). Sin IMEX, ACE devuelve NULL para las
     celdas de otro tipo ("tipo minoritario"): un numero en una columna de
     texto llega como NULL. Las filas con 'id' NULL las elimina despues
-    'LIMPIA TABLA'.
+    'LIMPIA TABLA'. DESVIACION (2026-12-07): en 'id' un entero se conserva
+    como texto (valor_id), porque 6 places llegaban con el ID guardado como
+    numero y se perdian.
   - Se leen los valores calculados de las formulas (data_only), como ACE.
   - Se devuelven todas las filas del rango usado, incluidas las vacias
     (llegan con todo NULL y tambien las borra 'LIMPIA TABLA').
@@ -74,6 +76,22 @@ class FuenteLocal:
         return f"archivo local: {self._ruta}"
 
 
+COLUMNA_ID = "id"
+
+
+def valor_id(valor: Any) -> Any:
+    """Desviacion deliberada respecto de ACE (aprobada 2026-12-07): en la columna 'id' un numero entero
+    (celda guardada como numero en vez de texto) se conserva como texto en vez de volverse NULL; asi no
+    lo borra 'LIMPIA TABLA'. Ej.: 51030003 -> '51030003'. Las demas columnas siguen como ACE."""
+    if isinstance(valor, bool):
+        return None
+    if isinstance(valor, int):
+        return str(valor)
+    if isinstance(valor, float) and valor.is_integer():
+        return str(int(valor))
+    return valor_ace(valor)
+
+
 def valor_ace(valor: Any) -> Any:
     """Valor de una celda tal como lo entrega ACE para una columna DT_WSTR;
     NULL (None) si la celda no es texto."""
@@ -102,7 +120,10 @@ def leer_hoja(contenido: bytes, nombre_archivo: str = mappings.ARCHIVO) -> list[
                 f"'{nombre_archivo}' / {mappings.HOJA}: faltan las columnas {faltantes} (cabecera: {cabecera})."
             )
         return [
-            {c: valor_ace(fila[indices[c]] if indices[c] < len(fila) else None) for c in mappings.COLUMNAS_ORIGEN}
+            {
+                c: (valor_id if c == COLUMNA_ID else valor_ace)(fila[indices[c]] if indices[c] < len(fila) else None)
+                for c in mappings.COLUMNAS_ORIGEN
+            }
             for fila in filas_excel
         ]
     finally:

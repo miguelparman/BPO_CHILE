@@ -69,6 +69,10 @@ SQL_TRUNCATE = "TRUNCATE TABLE [CL_DATA].[dbo].[TBL_PLACES]"
 #  - desempate (DESEMPATE_PERSONAL): dos filas del mismo (DNI, Periodo) por reingreso; se queda con el ingreso mas reciente.
 #  - PARTITION BY CAST(DNI AS INT): un mismo DNI figura con distinto relleno de ceros ('02674760' / '002674760') y el JOIN
 #    compara por CAST(... AS INT), asi que traia dos filas por Place y el UPDATE elegia una al azar.
+# Desviacion deliberada (aprobada 2026-12-07): 'Fecha Baja Empresa' solo trae la [Fecha de Baja] de PERSONAL_CONSOLIDADO; NULL si no tiene baja,
+# si el place no cruza con personal o si la fecha de ingreso es posterior a la de baja (reingreso). El .dtsx rellenaba con la fecha de hoy.
+BAJA_DTSX = "[Fecha Baja Empresa]= CASE WHEN x1.[Fecha de Baja] is not null then CONVERT(VARCHAR(8),x1.[Fecha de Baja],112) ELSE CONVERT(VARCHAR(8),GETDATE(),112) END"
+BAJA_NUEVA = "[Fecha Baja Empresa]= CASE WHEN x1.[Fecha de Baja] is not null AND (x1.[Fecha Ingreso a la Empresa] IS NULL OR x1.[Fecha Ingreso a la Empresa] <= x1.[Fecha de Baja]) then CONVERT(VARCHAR(8),x1.[Fecha de Baja],112) ELSE NULL END"
 DESEMPATE_PERSONAL = ", [Fecha Ingreso a la Empresa] DESC"
 
 SQL_LIMPIA = """DELETE FROM [CL_DATA].[dbo].[TBL_PLACES]
@@ -83,7 +87,7 @@ SET
 [Asesor] = LTRIM(RTRIM([Asesor])),
 DNI=X1.DNI,
 [Fecha Ingeso Empresa]=CONVERT(VARCHAR(8),X1.[Fecha Ingreso a la Empresa],112),
-[Fecha Baja Empresa]= CASE WHEN x1.[Fecha de Baja] is not null then CONVERT(VARCHAR(8),x1.[Fecha de Baja],112) ELSE CONVERT(VARCHAR(8),GETDATE(),112) END
+[Fecha Baja Empresa]= CASE WHEN x1.[Fecha de Baja] is not null AND (x1.[Fecha Ingreso a la Empresa] IS NULL OR x1.[Fecha Ingreso a la Empresa] <= x1.[Fecha de Baja]) then CONVERT(VARCHAR(8),x1.[Fecha de Baja],112) ELSE NULL END
 FROM [CL_DATA].[dbo].[TBL_PLACES] X0
 LEFT JOIN (SELECT XA.* FROM(SELECT *,ROW_NUMBER() OVER(PARTITION BY CAST(DNI AS INT) ORDER BY PERIODO DESC, [Fecha Ingreso a la Empresa] DESC)Orden
 FROM [BBDD_GENERAL].[dbo].[TBL_PERSONAL_CONSOLIDADO])XA WHERE Orden = 1) X1

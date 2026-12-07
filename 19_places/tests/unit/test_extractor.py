@@ -11,9 +11,9 @@ def test_lee_las_siete_columnas_como_texto():
     assert filas == [dict(zip(CABECERA, ["51030001", "Place_1", "PLAT", "1-9", "Ana", "123", "a@b.cl"]))]
 
 
-def test_celda_numerica_en_columna_texto_llega_null_como_ace():
+def test_celda_numerica_llega_null_como_ace_salvo_id_que_se_conserva_como_texto():
     filas = leer_hoja(xlsx([fila(id_=51030001, dni=123)]))
-    assert filas[0]["id"] is None and filas[0]["DNI"] is None
+    assert filas[0]["id"] == "51030001" and filas[0]["DNI"] is None
     assert filas[0]["Asesor"] == "Ana"
 
 
