@@ -1,6 +1,7 @@
 import csv
 import os
 import re
+import sys
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -39,6 +40,16 @@ EXPORTS_DIR = Path(__file__).parent / "exports"
 PERIODOS_POR_DEFECTO = 2
 
 _TABLE_NAME_RE = re.compile(r"\[([^\]]+)\]")
+
+
+def esperar_tecla():
+    """Mantiene la consola abierta hasta que se pulse una tecla."""
+    print("\nPulsa una tecla para cerrar...", flush=True)
+    try:
+        import msvcrt
+        msvcrt.getch()
+    except ImportError:
+        input()
 
 
 def nombre_archivo(tabla: str) -> str:
@@ -114,7 +125,16 @@ def main():
     inicio_total = time.perf_counter()
 
     print(f"Conectando a {SERVER}/{DATABASE} como {DOMAIN}\\{USER}...")
-    conn = conectar_dominio(SERVER, DATABASE, DOMAIN, USER, PASSWORD, driver=DRIVER)
+    try:
+        conn = conectar_dominio(SERVER, DATABASE, DOMAIN, USER, PASSWORD, driver=DRIVER)
+    except Exception as exc:
+        print("\n" + "!" * 70)
+        print("AVISO: no se pudo conectar a SQL Server.")
+        print(f"Detalle: {exc}")
+        print("Revisa la VPN y las credenciales (usuario/contrasena) del .env.")
+        print("!" * 70)
+        esperar_tecla()
+        sys.exit(1)
 
     print("Autenticando contra Microsoft Graph / SharePoint...")
     token = get_graph_token(TENANT_ID, CLIENT_ID, CLIENT_SECRET, GRAPH_TIMEOUT_MS)
