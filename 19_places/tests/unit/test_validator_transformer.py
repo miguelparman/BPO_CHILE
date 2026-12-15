@@ -35,11 +35,17 @@ def test_correo_no_se_valida_ni_se_convierte():
 
 
 def test_reporta_fila_excel_y_limita_ejemplos():
-    filas = [con(id="x" * 9) for _ in range(30)]
+    filas = [con(id=f"{i:09d}") for i in range(30)]
     with pytest.raises(ValidacionError) as exc:
         Validator().validar(filas)
-    assert "30 valor(es)" in str(exc.value) and "fila 2," in str(exc.value)
+    assert "30 problema(s)" in str(exc.value) and "fila 2," in str(exc.value)
     assert str(exc.value).count("columna 'id'") == 10
+
+
+def test_id_duplicado_falla_pero_ids_vacios_no():
+    with pytest.raises(ValidacionError, match="duplicado de la fila 2"):
+        Validator().validar([con(id="51030260"), con(id="51030261"), con(id="51030260")])
+    Validator().validar([con(id=None), con(id=None), con(id=" ")])
 
 
 def test_null_no_falla_y_se_conserva():

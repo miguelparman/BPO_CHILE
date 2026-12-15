@@ -5,6 +5,8 @@ a mitad de la carga, con TBL_PLACES ya truncada).
 Todas las columnas convertidas son FailComponent (error y truncamiento):
   - el valor no cabe en DT_STR(n) (truncamiento), o
   - el texto tiene caracteres que no existen en la code page 1252.
+Ademas, 'id' no puede repetirse (las filas sin id se ignoran: 'LIMPIA TABLA' las borra);
+igual que en el flujo del 89 (extraccion_sharepoint_places_bpo.py).
 Si ocurre, se levanta ValidacionError con las primeras filas afectadas
 (fila Excel, columna, largo) y no se carga nada.
 """
@@ -54,6 +56,16 @@ class Validator:
                 else:
                     continue
                 resultado.errores.append(f"fila {n}, columna '{c.origen}': {problema} ({valor[:60]!r})")
+        vistos: dict[str, int] = {}
+        for n, fila in enumerate(filas, start=_PRIMERA_FILA_DATOS):
+            valor = fila["id"]
+            if valor is None or not str(valor).strip():
+                continue
+            clave = str(valor).strip()
+            if clave in vistos:
+                resultado.errores.append(f"fila {n}, columna 'id': duplicado de la fila {vistos[clave]} ({clave!r})")
+            else:
+                vistos[clave] = n
         return resultado
 
     def validar(self, filas: Sequence[Fila]) -> ResultadoValidacion:
@@ -61,7 +73,7 @@ class Validator:
         if not resultado.ok:
             ejemplos = "\n  ".join(resultado.errores[:_MAX_EJEMPLOS])
             raise ValidacionError(
-                f"{len(resultado.errores)} valor(es) harian fallar la 'Conversion de datos' (FailComponent) "
-                f"del .dtsx; no se carga la tabla:\n  {ejemplos}"
+                f"{len(resultado.errores)} problema(s) en el Excel (FailComponent de la 'Conversion de datos' o 'id' duplicado); "
+                f"no se carga la tabla:\n  {ejemplos}"
             )
         return resultado
