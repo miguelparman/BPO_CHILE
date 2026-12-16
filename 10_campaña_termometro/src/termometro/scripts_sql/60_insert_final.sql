@@ -193,7 +193,7 @@ FROM
             FROM
                 [CL_CARTERA].[dbo].[TBL_HISTORIAL_CARTERA] X0 WITH(NOLOCK)
             WHERE
-                CAST(CONVERT(VARCHAR(8), CAST(:fecha_evaluacion AS DATE), 112) AS INT) BETWEEN FECHA_INICIO AND FECHA_FIN
+                CAST(CONVERT(VARCHAR(8), CAST(:fecha_cartera AS DATE), 112) AS INT) BETWEEN FECHA_INICIO AND FECHA_FIN
         ) X4
     ON
         X4.[RUT_SIN_DV] = X0.[RUT_SIN_DV]

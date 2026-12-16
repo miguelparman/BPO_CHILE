@@ -34,6 +34,11 @@ from config import settings
 
 logger = logging.getLogger(__name__)
 
+# Excepciones: periodo -> fecha (YYYY-MM-DD) de la cartera a usar en el cruce final.
+FECHA_CARTERA_POR_PERIODO: dict[int, str] = {
+    202612: "2026-12-09",
+}
+
 
 _SQL_RESUMEN_VALIDADOR = """
 SELECT
@@ -105,6 +110,9 @@ def rama_salesforce(csv: bytes, origen: str, periodo: int, fecha_inicio: str, fe
 def paso_final(periodo: int, fecha_evaluacion: str, fecha_fin_evaluacion: str) -> None:
     """Reemplaza el contenedor '162': DELETE PERIODO EN EVALUACION + INSERT final."""
     logger.info("[final] inicio")
+    # Cartera vigente a esta fecha: por defecto la de evaluación; excepción por periodo en FECHA_CARTERA_POR_PERIODO.
+    fecha_cartera = FECHA_CARTERA_POR_PERIODO.get(periodo, fecha_evaluacion)
+    logger.info("[final] fecha de cartera: %s", fecha_cartera)
     run_sql_file(sql.DELETE_PERIODO_EVALUACION, {"periodo": periodo})
     run_sql_file(
         sql.INSERT_FINAL,
@@ -112,6 +120,7 @@ def paso_final(periodo: int, fecha_evaluacion: str, fecha_fin_evaluacion: str) -
             "periodo": periodo,
             "fecha_evaluacion": fecha_evaluacion,
             "fecha_fin_evaluacion": fecha_fin_evaluacion,
+            "fecha_cartera": fecha_cartera,
         },
     )
     # (Agregado) corrige NOM_SM y cod_dni con la hoja VALIDADOR_SM, solo del periodo procesado.
